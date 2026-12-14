@@ -1,0 +1,24 @@
+﻿name: Cloudflare beta API tests
+on:
+  push:
+    branches:
+      - cloudflare-migration/phase-2-beta-apis
+    paths:
+      - 'cloudflare/beta-api/**'
+      - '.github/workflows/cloudflare-beta-api.yml'
+  pull_request:
+    paths:
+      - 'cloudflare/beta-api/**'
+      - '.github/workflows/cloudflare-beta-api.yml'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: node --check cloudflare/beta-api/src/index.mjs
+      - name: Unit tests
+        run: node --test cloudflare/beta-api/test/worker.test.mjs
