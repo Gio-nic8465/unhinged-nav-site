@@ -7,7 +7,7 @@ Isolated replacement candidate for the existing Supabase beta-signup and account
 - D1 stores signup records, hashed-IP rate limits, and deletion-request receipts. Rate limits are one-way hashed; the Worker never stores raw IP addresses.
 - Signup rate limiting preserves the live 10-request / 60-minute window and computes the remaining Retry-After interval.
 - Deletion requests preserve the live UTC-day deduplication and 200-request daily cap. Repeated requests on the same UTC day are idempotent.
-- Signed-in deletion temporarily validates identity through the existing Supabase Auth API.
+- The Worker does not delete accounts or trip data.
 - The existing Supabase project remains the production system and rollback path.
 
 ## D1 migration record — 2026-12-14
@@ -29,8 +29,10 @@ Source and D1 datasets were compared row-for-row using canonical SHA-256 hashes;
 - Root directory: cloudflare/beta-api.
 - Deploy command: npx wrangler deploy.
 - D1 binding and SUPABASE_URL are defined in wrangler.jsonc.
-- IP_HASH_SALT has been configured as a Cloudflare Worker secret.
-- SUPABASE_ANON_KEY and RESEND_API_KEY are not yet configured. Until those are supplied/configured, authenticated deletion verification and signup email notifications are not ready for production.
+- IP_HASH_SALT and SUPABASE_ANON_KEY are configured as Cloudflare Worker secrets.
+- The Supabase Auth validation path is configured; a live signed-in-user verification remains to be tested.
+- RESEND_API_KEY is not configured, so signup records are saved but email notifications are not sent.
+- The dedicated Worker is live on its workers.dev address, with no custom domain or production website route.
 
 ## Verification
 
@@ -39,13 +41,14 @@ Run from this directory:
     node --check src/index.mjs
     node --test test/worker.test.mjs
 
-The local suite currently contains 14 passing tests. GitHub Actions runs the syntax check and unit tests for changes to this directory.
+The local suite contains 14 passing tests. GitHub Actions runs the syntax check and unit tests for changes to this directory.
+
+Live smoke tests against the deployed Worker returned signup 201, duplicate 200, deletion receipt 202, and CORS preflight 204. Temporary test rows were deleted and zero remaining test rows were verified.
 
 ## Remaining before production cutover
 
-- Complete the first Git-connected Worker build and verify the deployed source.
-- Configure SUPABASE_ANON_KEY and RESEND_API_KEY.
-- Run live D1 integration tests and preview endpoint checks.
-- Update and verify website/mobile endpoint configuration only after preview acceptance.
+- Complete a live signed-in-user test for the Supabase Auth validation path.
+- Configure RESEND_API_KEY and verify notification delivery.
+- Complete end-to-end website/mobile preview checks before switching endpoints.
 
 No website/mobile endpoint has been switched. Production cutover and Supabase retirement require separate explicit approval.
