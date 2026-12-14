@@ -8,7 +8,6 @@ Isolated replacement candidate for the existing Supabase beta-signup and account
 - Signup rate limiting preserves the live 10-request / 60-minute window and computes the remaining Retry-After interval.
 - Deletion requests preserve the live UTC-day deduplication and 200-request daily cap. Repeated requests on the same UTC day are idempotent.
 - Signed-in deletion temporarily validates identity through the existing Supabase Auth API.
-- Configure RESEND_API_KEY, IP_HASH_SALT, and SUPABASE_ANON_KEY as Worker secrets/variables before enabling signup notifications or authenticated deletion verification.
 - The existing Supabase project remains the production system and rollback path.
 
 ## D1 migration record — 2026-12-14
@@ -20,7 +19,18 @@ The unhinged-nav D1 database now has the beta API schema and a verified copy of 
 - beta_signup_rate_limits: no rows imported because existing hashes are short-lived and tied to the previous salt.
 - beta_deletion_requests: 0 source rows existed at migration time.
 
-Source and D1 datasets were compared row-for-row using canonical SHA-256 hashes; both datasets matched exactly. The source Supabase records remain intact. No website/mobile endpoint was switched, and Supabase remains production.
+Source and D1 datasets were compared row-for-row using canonical SHA-256 hashes; both datasets matched exactly. The source Supabase records remain intact.
+
+## Cloudflare deployment configuration
+
+- Worker: unhinged-nav-beta-api.
+- Git repository: Gio-nic8465/unhinged-nav-site.
+- Production build branch: cloudflare-migration/phase-2-beta-apis.
+- Root directory: cloudflare/beta-api.
+- Deploy command: npx wrangler deploy.
+- D1 binding and SUPABASE_URL are defined in wrangler.jsonc.
+- IP_HASH_SALT has been configured as a Cloudflare Worker secret.
+- SUPABASE_ANON_KEY and RESEND_API_KEY are not yet configured. Until those are supplied/configured, authenticated deletion verification and signup email notifications are not ready for production.
 
 ## Verification
 
@@ -33,9 +43,9 @@ The local suite currently contains 14 passing tests. GitHub Actions runs the syn
 
 ## Remaining before production cutover
 
-- Complete the Worker source deployment and configure D1, SUPABASE_URL, SUPABASE_ANON_KEY, and IP_HASH_SALT.
-- Restore the existing Resend notification integration by setting RESEND_API_KEY.
+- Complete the first Git-connected Worker build and verify the deployed source.
+- Configure SUPABASE_ANON_KEY and RESEND_API_KEY.
 - Run live D1 integration tests and preview endpoint checks.
 - Update and verify website/mobile endpoint configuration only after preview acceptance.
 
-Production cutover and Supabase retirement require separate explicit approval.
+No website/mobile endpoint has been switched. Production cutover and Supabase retirement require separate explicit approval.
