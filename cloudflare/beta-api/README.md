@@ -52,3 +52,10 @@ Live smoke tests against the deployed Worker returned signup 201, duplicate 200,
 - Complete end-to-end website/mobile preview checks before switching endpoints.
 
 No website/mobile endpoint has been switched. Production cutover and Supabase retirement require separate explicit approval.
+
+## Website/mobile integration status
+
+- The public account-deletion page in this PR branch now posts to the Cloudflare Worker.
+- The homepage beta-signup form remains on the Supabase endpoint until Resend notification delivery is restored and verified.
+- The Android repository currently contains project metadata and package configuration but no tracked app source files; the mobile endpoint cannot be updated until the app source is restored.
+- These website changes are branch-only. The production site has not been switched.
