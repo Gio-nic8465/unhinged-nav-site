@@ -1594,7 +1594,7 @@
           submit.textContent = "Submitting…";
           message.classList.add("hidden");
           try {
-            const response = await fetch("https://lmzzcnbtzjqwnufmtdjh.supabase.co/functions/v1/beta-signup", {
+            const response = await fetch("https://api.unhingednav.com/functions/v1/beta-signup", {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify((() => {
