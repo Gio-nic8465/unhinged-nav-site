@@ -1,11 +1,11 @@
-﻿# Unhinged Nav beta API - Cloudflare migration
+# Unhinged Nav beta API - Cloudflare migration
 
 Cloudflare Worker replacement for beta signup and account-deletion request handling. The homepage signup remains on Supabase until email notification delivery is configured and verified.
 
 ## Current architecture
 
 - Worker: unhinged-nav-beta-api
-- Live Worker URL: https://unhinged-nav-beta-api.gnicola8465-53b.workers.dev
+- Staging Worker is deployed without a workers.dev route; it has no public URL.
 - Deployed version: 3c304e58-66f7-4376-999c-3733ba89b2c1
 - D1 database: unhinged-nav
 - Git branch: cloudflare-migration/phase-2-beta-apis
