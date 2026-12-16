@@ -1,7 +1,7 @@
 const SIGNUP_ORIGINS=new Set(["https://unhingednav.com","https://www.unhingednav.com","https://unhinged-nav.gnicola8465.chatgpt.site","https://gio-nic8465.github.io"]);
 const DELETE_ORIGINS=new Set(["https://unhingednav.com","https://www.unhingednav.com"]);
 const MAX_SIGNUP=12000,MAX_DELETE=1024,LIMIT=10,WINDOW=3600000;
-const headers=origin=>({... (origin?{"Access-Control-Allow-Origin":origin}:{}), "Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin","Cache-Control":"no-store"});
+const headers=origin=>({... (origin?{"Access-Control-Allow-Origin":origin}:{}), "Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin","Cache-Control":"no-store"});
 const reply=(status,origin,body,extra={})=>new Response(body===null?null:JSON.stringify(body),{status,headers:{...headers(origin),...(body===null?{}:{"Content-Type":"application/json"}),...extra}});
 async function readBody(req,max){const n=Number(req.headers.get("Content-Length")||0);if(n>max)return {error:413};const b=new Uint8Array(await req.arrayBuffer());if(!b.length)return {error:400};if(b.length>max)return {error:413};try{return {body:JSON.parse(new TextDecoder().decode(b))};}catch{return {error:400};}}
 const trim=(v,n)=>typeof v==="string"?v.trim().slice(0,n):null;
@@ -31,13 +31,19 @@ async function signup(req,env,origin){
  return reply(201,origin,{ok:true,duplicate:false,notification_sent:sent});
 }
 async function deletion(req,env,origin){
- const parsed=await readBody(req,MAX_DELETE);if(parsed.error)return reply(parsed.error===413?413:400,origin,{error:parsed.error===413?"invalid_request":"Request could not be processed. Please try again."});const b=parsed.body;if(b===null)return reply(400,origin,{error:"Request could not be processed. Please try again."});
- if(!b||b.confirm!==true)return reply(400,origin,{error:"Confirm that you are requesting account and data deletion."});
- let user=null;const auth=req.headers.get("Authorization")||"";
- if(auth){if(!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY)return reply(503,origin,{error:"unavailable"});try{const r=await fetch(env.SUPABASE_URL.replace(/\/$/,"")+"/auth/v1/user",{headers:{Authorization:auth,apikey:env.SUPABASE_ANON_KEY},signal:AbortSignal.timeout(5000)});if(!r.ok)return reply(401,origin,{error:"Please sign in again."});const u=await r.json();if(typeof u.id!=="string"||typeof u.email!=="string"||u.is_anonymous)return reply(401,origin,{error:"Please sign in again."});user={id:u.id,email:u.email};}catch{return reply(503,origin,{error:"unavailable"});}}
- const email=(user?.email||trim(b.email,254)||"").trim().toLowerCase();if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply(400,origin,{error:"Enter a valid email address."});
- try{const saved=await env.DB.prepare("INSERT INTO beta_deletion_requests(id,email,user_id,identity_verified,status,requested_on) SELECT ?,?,?,?, 'pending',? WHERE EXISTS(SELECT 1 FROM beta_deletion_requests WHERE email=? AND requested_on=?) OR (SELECT COUNT(*) FROM beta_deletion_requests WHERE requested_on=?)<200 ON CONFLICT(email,requested_on) DO UPDATE SET email=excluded.email RETURNING id").bind(crypto.randomUUID(),email,user?.id||null,user?1:0,day(),email,day(),day()).first();if(!saved)return reply(503,origin,{error:"Request could not be saved. Please try again later."});return reply(202,origin,{accepted:true,message:"Your deletion request has been received. We will verify account and trip ownership before deleting data. This receipt does not mean deletion is complete."});}
- catch{return reply(503,origin,{error:"Request could not be saved. Please try again later."});}
+ const parsed=await readBody(req,MAX_DELETE);
+ if(parsed.error)return reply(parsed.error===413?413:400,origin,{error:parsed.error===413?"invalid_request":"Request could not be processed. Please try again."});
+ const b=parsed.body;
+ if(!b||typeof b!=="object"||Array.isArray(b)||b.confirm!==true)return reply(400,origin,{error:"Confirm that you are requesting account and data deletion."});
+ const email=(trim(b.email,254)||"").trim().toLowerCase();
+ if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply(400,origin,{error:"Enter a valid email address."});
+ try{
+  const requestedOn=day();
+  const saved=await env.DB.prepare("INSERT INTO beta_deletion_requests(id,email,user_id,identity_verified,status,requested_on) SELECT ?,?,?,?, 'pending',? WHERE EXISTS(SELECT 1 FROM beta_deletion_requests WHERE email=? AND requested_on=?) OR (SELECT COUNT(*) FROM beta_deletion_requests WHERE requested_on=?)<200 ON CONFLICT(email,requested_on) DO UPDATE SET email=excluded.email RETURNING id")
+   .bind(crypto.randomUUID(),email,null,0,requestedOn,email,requestedOn,requestedOn).first();
+  if(!saved)return reply(503,origin,{error:"Request could not be saved. Please try again later."});
+  return reply(202,origin,{accepted:true,message:"Your deletion request has been received. We will verify account and trip ownership before deleting data. This receipt does not mean deletion is complete."});
+ }catch{return reply(503,origin,{error:"Request could not be saved. Please try again later."});}
 }
 export async function handleRequest(req,env){const origin=req.headers.get("Origin"),path=new URL(req.url).pathname.replace(/\/$/,"");const allowed=path==="/beta-signup"?SIGNUP_ORIGINS:path==="/account-deletion-request"?DELETE_ORIGINS:new Set([...SIGNUP_ORIGINS,...DELETE_ORIGINS]);if(origin&&!allowed.has(origin))return reply(403,undefined,{ok:false,error:path==="/beta-signup"?"origin_not_allowed":"unavailable"});if(req.method==="OPTIONS")return reply(204,path==="/beta-signup"?(origin||"https://unhingednav.com"):origin,null);if(req.method!=="POST")return reply(405,path==="/beta-signup"?(origin||"https://unhingednav.com"):origin,{ok:false,error:"method_not_allowed"});try{if(path==="/beta-signup")return await signup(req,env,origin||"https://unhingednav.com");if(path==="/account-deletion-request")return await deletion(req,env,origin);return reply(404,origin,{ok:false,error:"not_found"});}catch{return reply(503,origin,{ok:false,error:"unavailable"});}}
 export default {fetch:handleRequest};

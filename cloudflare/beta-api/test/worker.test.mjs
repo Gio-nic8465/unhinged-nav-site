@@ -161,6 +161,25 @@ test("stores deletion receipts and uses an idempotent daily upsert", async () =>
   assert.match(e.calls[0].sql, /COUNT\(\*\).*<200/);
 });
 
+test("does not depend on Supabase or trust bearer tokens for deletion identity", async () => {
+  const e = envMock();
+  const r = await handleRequest(
+    req("/account-deletion-request", { email: "  TEST@example.com ", confirm: true }, { Authorization: "Bearer stale-or-supabase-token" }),
+    e,
+  );
+  assert.equal(r.status, 202);
+  assert.equal(e.calls.length, 1);
+  assert.equal(e.calls[0].values[1], "test@example.com");
+  assert.equal(e.calls[0].values[2], null);
+  assert.equal(e.calls[0].values[3], 0);
+});
+
+test("rejects invalid deletion email addresses", async () => {
+  const e = envMock();
+  const r = await handleRequest(req("/account-deletion-request", { email: "not-an-email", confirm: true }), e);
+  assert.equal(r.status, 400);
+  assert.equal(e.calls.length, 0);
+});
 test("returns service unavailable when the daily deletion cap blocks a new request", async () => {
   const e = envMock({ deletion: null });
   const r = await handleRequest(req("/account-deletion-request", { email: "new@example.com", confirm: true }), e);

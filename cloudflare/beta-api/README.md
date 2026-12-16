@@ -1,38 +1,29 @@
-﻿# Unhinged Nav beta API — Cloudflare migration
+﻿# Unhinged Nav beta API - Cloudflare migration
 
-Isolated replacement candidate for the existing Supabase beta-signup and account-deletion-request endpoints.
+Cloudflare Worker replacement for beta signup and account-deletion request handling. The homepage signup remains on Supabase until email notification delivery is configured and verified.
 
-- Beta signup preserves the live service's four HTTPS origins, optional Origin header behavior, input validation, honeypot, consent, duplicate handling, and notification format.
-- Account deletion preserves the live service's two HTTPS browser origins and permits requests without an Origin header.
-- D1 stores signup records, hashed-IP rate limits, and deletion-request receipts. Rate limits are one-way hashed; the Worker never stores raw IP addresses.
-- Signup rate limiting preserves the live 10-request / 60-minute window and computes the remaining Retry-After interval.
-- Deletion requests preserve the live UTC-day deduplication and 200-request daily cap. Repeated requests on the same UTC day are idempotent.
-- The Worker does not delete accounts or trip data.
-- The existing Supabase project remains the production system and rollback path.
+## Current architecture
 
-## D1 migration record — 2026-12-14
+- Worker: unhinged-nav-beta-api
+- Live Worker URL: https://unhinged-nav-beta-api.gnicola8465-53b.workers.dev
+- Deployed version: 3c304e58-66f7-4376-999c-3733ba89b2c1
+- D1 database: unhinged-nav
+- Git branch: cloudflare-migration/phase-2-beta-apis
+- Worker has no Supabase URL, anonymous key, or authentication lookup. The only configured Worker secret is IP_HASH_SALT; the obsolete SUPABASE_ANON_KEY secret has been deleted.
+- Beta signup requests write to D1 and preserve validation, honeypot, consent, duplicate handling, and 10 requests per hour per hashed IP.
+- RESEND_API_KEY is not configured. The Worker can save signups but cannot send notification emails. The production homepage therefore remains on its existing Supabase signup endpoint.
+- The account-deletion page in this branch submits to the Cloudflare Worker. The Worker stores a pending receipt only; it does not delete accounts or trip data.
+- Deletion receipts are deliberately unverified: identity_verified=0 and user_id=NULL. Account and trip ownership must be verified manually before any deletion.
+- The separate marketing-events Worker is deployed and the branch version of marketing-events.js points to it. The production website has not been published from this branch.
+- Supabase remains intact as rollback for app services and endpoints not yet migrated.
 
-The unhinged-nav D1 database now has the beta API schema and a verified copy of the existing application data:
+## D1 migration record - 2026-12-14
 
 - beta_signups: 16 rows copied from Supabase.
-- marketing_daily_counts: 174 rows copied, representing 398 aggregated events.
-- beta_signup_rate_limits: no rows imported because existing hashes are short-lived and tied to the previous salt.
+- marketing_daily_counts: 174 rows copied, representing 398 aggregated events at migration time.
+- beta_signup_rate_limits: no rows imported because hashes are short-lived and tied to the previous salt.
 - beta_deletion_requests: 0 source rows existed at migration time.
-
-Source and D1 datasets were compared row-for-row using canonical SHA-256 hashes; both datasets matched exactly. The source Supabase records remain intact.
-
-## Cloudflare deployment configuration
-
-- Worker: unhinged-nav-beta-api.
-- Git repository: Gio-nic8465/unhinged-nav-site.
-- Production build branch: cloudflare-migration/phase-2-beta-apis.
-- Root directory: cloudflare/beta-api.
-- Deploy command: npx wrangler deploy.
-- D1 binding and SUPABASE_URL are defined in wrangler.jsonc.
-- IP_HASH_SALT and SUPABASE_ANON_KEY are configured as Cloudflare Worker secrets.
-- The Supabase Auth validation path is configured; a live signed-in-user verification remains to be tested.
-- RESEND_API_KEY is not configured, so signup records are saved but email notifications are not sent.
-- The dedicated Worker is live on its workers.dev address, with no custom domain or production website route.
+- Source and D1 datasets were compared row-for-row using canonical SHA-256 hashes; both matched exactly. Original Supabase records remain intact.
 
 ## Verification
 
@@ -41,21 +32,19 @@ Run from this directory:
     node --check src/index.mjs
     node --test test/worker.test.mjs
 
-The local suite contains 14 passing tests. GitHub Actions runs the syntax check and unit tests for changes to this directory.
+Latest local suite: 16/16 tests passed. Wrangler dry-run confirmed only the D1 binding is required.
 
-Live smoke tests against the deployed Worker returned signup 201, duplicate 200, deletion receipt 202, and CORS preflight 204. Temporary test rows were deleted and zero remaining test rows were verified.
+Live verification:
+- Account-deletion request POST returned HTTP 202.
+- D1 confirmed the receipt was pending, with user_id NULL and identity_verified=0.
+- The temporary deletion test row was deleted.
+- Marketing Worker valid-event POST returned HTTP 204; the aggregate row was verified and the temporary test row was deleted.
+- No production account or signup records were changed by these smoke tests.
 
-## Remaining before production cutover
+## Remaining release gates
 
-- Complete a live signed-in-user test for the Supabase Auth validation path.
-- Configure RESEND_API_KEY and verify notification delivery.
-- Complete end-to-end website/mobile preview checks before switching endpoints.
-
-No website/mobile endpoint has been switched. Production cutover and Supabase retirement require separate explicit approval.
-
-## Website/mobile integration status
-
-- The public account-deletion page in this PR branch now posts to the Cloudflare Worker.
-- The homepage beta-signup form remains on the Supabase endpoint until Resend notification delivery is restored and verified.
-- The Android repository currently contains project metadata and package configuration but no tracked app source files; the mobile endpoint cannot be updated until the app source is restored.
-- These website changes are branch-only. The production site has not been switched.
+- Configure RESEND_API_KEY and verify email notification delivery before switching the production homepage signup form.
+- Configure and verify a Cloudflare rate-limiting rule for the marketing-events Worker before publishing the website change.
+- Publish and test the account-deletion page change after full website checks.
+- The Android source repository currently has no tracked app source files; the app Settings deletion endpoint has not been changed.
+- Keep Supabase active as rollback until the remaining app services and endpoints are migrated and accepted.

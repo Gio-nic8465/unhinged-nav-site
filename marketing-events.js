@@ -1,8 +1,7 @@
 /* Aggregate marketing events only: no cookies, visitor IDs or form values. */
 (function () {
   "use strict";
-  const ENDPOINT = "https://lmzzcnbtzjqwnufmtdjh.supabase.co/functions/v1/marketing-events";
-  const PUBLIC_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtenpjbmJ0empxd251Zm10ZGpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4NjEzMDIsImV4cCI6MjEwMzQzNzMwMn0.TZXY5SpbwKUwe3YeDYIcqESU1STNEvhMwCK9D2Qb94E";
+  const ENDPOINT = "https://unhinged-nav-marketing-events.gnicola8465-53b.workers.dev";
   const STORAGE_KEY = "unhinged_nav_campaign_v1";
   const sources = new Set(["facebook", "instagram", "tiktok", "youtube", "chatgpt", "organic_social", "direct", "other", "test"]);
   const media = new Set(["short_video", "organic_social", "bio", "referral", "direct", "test"]);
@@ -47,7 +46,7 @@
     try {
       Promise.resolve(fetch(ENDPOINT, {
         method: "POST", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
-        headers: { "Content-Type": "application/json", "apikey": PUBLIC_ANON_KEY, "Authorization": "Bearer " + PUBLIC_ANON_KEY },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })).catch(function () {});
     } catch (_) { /* Measurement must never interrupt signup. */ }
