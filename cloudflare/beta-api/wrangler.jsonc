@@ -1,0 +1,8 @@
+{
+ "$schema":"../../node_modules/wrangler/config-schema.json",
+ "name":"unhinged-nav-beta-api",
+ "main":"src/index.mjs",
+ "compatibility_date":"2026-12-14",
+ "workers_dev":false,
+ "d1_databases":[{"binding":"DB","database_name":"unhinged-nav","database_id":"d0d5ae40-c895-445a-97f1-c74ca6f2628a"}]
+}
